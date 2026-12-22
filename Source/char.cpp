@@ -6019,6 +6019,11 @@ void Char::UpdateImmobilized()
                 }
                 break;
             case ped_state_2::falling_19:
+#if defined(GTA2_PORT)
+                // Port: his sprite's layer is computed anew. The writes to mZpos below left it the one he fell from when he
+                // fell straight down: lying there he was drawn over the cars and bridges above him.
+                mSpritePtr->set_z_col(-1);
+#endif
                 ground_z = gMap_0x370->FindGroundZBelowCoord(gCharB4_Saved_Xpos, gCharB4_Saved_Ypos, gCharB4_Saved_Zpos);
                 if (gCharB4_Saved_Zpos < ground_z || gCharB4_Saved_Zpos >= ground_z + kFP16Eighth)
                 {
