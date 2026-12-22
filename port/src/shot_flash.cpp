@@ -3,7 +3,7 @@
 #include "char.hpp"
 #include "sprite.hpp"
 #include "twin_stick.hpp"
-#include <math.h>
+#include "view.hpp"
 
 namespace PortShotFlash
 {
@@ -22,12 +22,6 @@ struct Flash
 Flash sFlashes[kMaxFlashes];
 s32 sNumFlashes;
 u32 sTick;
-
-s32 LayerOf(Fix16 z)
-{
-    const s32 layer = static_cast<s32>(floorf(z.ToFloat()));
-    return layer < 1 ? 1 : (layer > 7 ? 7 : layer);
-}
 
 // The particle's sprite at sub state <sub>, placed as its update places it on a ped
 void Draw(const Flash& f, s32 sub)
@@ -102,7 +96,7 @@ void DrawLayer(s32 layer)
     for (s32 i = 0; i < sNumFlashes; i++)
     {
         const Flash& f = sFlashes[i];
-        if (LayerOf(f.mpShooter->mZpos) == layer)
+        if (PortView::LayerOf(f.mpShooter) == layer)
         {
             Draw(f, 1 + static_cast<s32>(sTick - f.mTick));
         }

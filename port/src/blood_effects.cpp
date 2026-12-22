@@ -15,6 +15,7 @@
 #include "net_hooks.hpp"
 #include "settings.hpp"
 #include "sprite.hpp"
+#include "view.hpp"
 #include <math.h>
 #include <string.h>
 
@@ -201,6 +202,7 @@ struct Mark
 {
     f32 mX, mY, mZ, mAngle; // its middle, and its length's angle on the ground
     s32 mFrame; // 1 fresh to 3 drops
+    s32 mLayer; // the car's (PortView::LayerOf)
     f64 mBorn;
 };
 
@@ -220,12 +222,6 @@ Mark sMarks[kMaxMarks];
 s32 sNextMark;
 // The layers with marks, prints or stains still to draw, a bit each.
 u32 sLayersUsed;
-
-// The map's layer whose sprites a point at z is drawn with (a sprite at z is in the pass of z's whole part).
-s32 Layer(f32 z)
-{
-    return static_cast<s32>(z) < 7 ? static_cast<s32>(z) : 7;
-}
 
 Tyres sTyres[kMaxTyres];
 
@@ -351,6 +347,7 @@ void LayTracks(const Car* pCar, const Sprite* pSprite)
         pT->mWasY[w] = wy[w];
     }
     const f32 z = pSprite->mZpos.ToFloat();
+    const s32 layer = PortView::LayerOf(pSprite);
     for (s32 w = 0; w < 4; w++)
     {
         const f32 dx = wx[w] - pT->mX[w], dy = wy[w] - pT->mY[w];
@@ -372,7 +369,8 @@ void LayTracks(const Car* pCar, const Sprite* pSprite)
             m.mX = x + dx / len * kMark * 0.5f;
             m.mY = y + dy / len * kMark * 0.5f;
             m.mZ = z;
-            sLayersUsed |= 1u << Layer(z);
+            m.mLayer = layer;
+            sLayersUsed |= 1u << layer;
             m.mAngle = atan2f(dy, dx);
             m.mFrame = 1 + static_cast<s32>((kTrack - pT->mLeft[w]) * 3 / kTrack);
             m.mBorn = now;
@@ -412,6 +410,7 @@ struct Print
     f32 mX, mY, mZ, mAngle; // its middle, and the foot's angle on the ground
     s32 mSide; // 1 the left foot, -1 the right
     s32 mStep; // 0 the first out of the pool
+    s32 mLayer; // the ped's (PortView::LayerOf)
     f64 mBorn;
 };
 
@@ -433,6 +432,7 @@ const s16 kDropSprite = 16;
 struct Stain
 {
     f32 mX, mY, mZ, mAngle; // where the drop landed, and the angle it flew at
+    s32 mLayer; // the one drawn after the block it lies on
     u32 mId;
     f64 mBorn;
 };
@@ -713,7 +713,8 @@ void Feet(Sprite* pSprite)
         pr.mX = x + side * fx;
         pr.mY = y + side * fy;
         pr.mZ = pSprite->mZpos.ToFloat();
-        sLayersUsed |= 1u << Layer(pr.mZ);
+        pr.mLayer = PortView::LayerOf(pSprite);
+        sLayersUsed |= 1u << pr.mLayer;
         pr.mAngle = atan2f(ahead.y.ToFloat(), ahead.x.ToFloat());
         pr.mSide = side;
         pr.mStep = kPrintSteps - pW->mLeft;
@@ -753,7 +754,8 @@ void Spatter(const Sprite* pDrop, s32 id, Fix16 slowX, Fix16 slowY)
     st.mX = x;
     st.mY = y;
     st.mZ = z;
-    sLayersUsed |= 1u << Layer(z);
+    st.mLayer = ramp && bz < 7 ? bz + 1 : bz;
+    sLayersUsed |= 1u << st.mLayer;
     // Its slowing down is against its way.
     st.mAngle = atan2f(-slowY.ToFloat(), -slowX.ToFloat());
     st.mId = static_cast<u32>(id);
@@ -796,8 +798,8 @@ void DrawGround()
     for (s32 n = 0; n < 3 * kMaxMarks; n++)
     {
         const Mark& m = sMarks[n % kMaxMarks];
-        // Drawn with the sprites of its height.
-        if (m.mBorn <= 0.0 || Layer(m.mZ) != layer)
+        // Drawn with the sprites of its layer.
+        if (m.mBorn <= 0.0 || m.mLayer != layer)
         {
             continue;
         }
@@ -860,7 +862,7 @@ void DrawGround()
     for (s32 n = 0; n < kMaxPrints; n++)
     {
         const Print& pr = sPrints[n];
-        if (pr.mBorn <= 0.0 || Layer(pr.mZ) != layer)
+        if (pr.mBorn <= 0.0 || pr.mLayer != layer)
         {
             continue;
         }
@@ -914,7 +916,7 @@ void DrawGround()
     for (s32 n = 0; n < kMaxStains; n++)
     {
         const Stain& st = sStains[n];
-        if (st.mBorn <= 0.0 || Layer(st.mZ) != layer)
+        if (st.mBorn <= 0.0 || st.mLayer != layer)
         {
             continue;
         }

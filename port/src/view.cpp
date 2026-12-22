@@ -2,6 +2,7 @@
 #include "Camera.hpp"
 #include "Game.hpp"
 #include "Player.hpp"
+#include "sprite.hpp"
 
 namespace PortView
 {
@@ -43,5 +44,11 @@ void ScreenToGround(f32 x, f32 y, f32 z, f32* pX, f32* pY)
     const f32 d = sProj.mZ - z + 8.0f;
     *pX = sProj.mX + (x - sProj.mCx) * d / sProj.mScale;
     *pY = sProj.mY + (y - sProj.mCy) * d / sProj.mScale;
+}
+
+s32 LayerOf(const Sprite* pSprite)
+{
+    const s32 layer = const_cast<Sprite*>(pSprite)->ComputeZLayer() + 1;
+    return layer < 1 ? 1 : (layer > 7 ? 7 : layer);
 }
 } // namespace PortView

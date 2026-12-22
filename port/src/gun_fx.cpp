@@ -59,6 +59,7 @@ struct Puff
 {
     f32 mX, mY, mZ;
     Ang16 mAngle; // the gun's when it came out
+    s32 mLayer; // the shooter's (PortView::LayerOf)
     f64 mBorn;
     u32 mSeed;
 };
@@ -67,6 +68,7 @@ struct Casing
 {
     f32 mX, mY, mZ, mVx, mVy, mVz; // mZ: its height above the ground
     f32 mGround;
+    s32 mLayer; // the shooter's (PortView::LayerOf)
     f64 mBorn;
     u32 mSeed;
     s32 mBounces;
@@ -252,6 +254,7 @@ void EmitPuffs(Gun& g, f64 now, f32 dt)
         p.mY = g.mLastY[i] + (m[i].mY - g.mLastY[i]) * along + r * sinf(a);
         p.mZ = g.mpSprite->mZpos.ToFloat();
         p.mAngle = g.mpSprite->mRotation;
+        p.mLayer = PortView::LayerOf(g.mpSprite);
         p.mBorn = now - g.mPuffs / due * dt;
         p.mSeed = g.mSeed ^ k * 0x27D4EB2Du;
     }
@@ -336,12 +339,6 @@ void Update()
         sCasings[kept++] = c;
     }
     sNumCasings = kept;
-}
-
-s32 LayerOf(f32 z)
-{
-    const s32 layer = static_cast<s32>(floorf(z));
-    return layer < 1 ? 1 : (layer > 7 ? 7 : layer);
 }
 
 // One tick of a puff's drift, as state 10 moves it in a shorter life: 3/1024 of a block along the gun, then turned by
@@ -497,7 +494,7 @@ s32 BuildCasings(s32 layer, f64 now, bool air)
     for (s32 i = 0; i < sNumCasings; i++)
     {
         const Casing& c = sCasings[i];
-        if (LayerOf(c.mGround) != layer)
+        if (c.mLayer != layer)
         {
             continue;
         }
@@ -537,6 +534,8 @@ void Shot(const Sprite* pShooter)
     {
         return;
     }
+    // Before the return for a shot already seen: a tick simulated again leaves the sprite's cached layer the same.
+    const s32 layer = PortView::LayerOf(pShooter);
     // A network client simulates some ticks again: a shot it already saw comes back with the same tick.
     const s32 tick = gpRng ? gpRng->get_cur_rng() : 0;
     for (s32 i = 0; i < kMaxSeen; i++)
@@ -604,6 +603,7 @@ void Shot(const Sprite* pShooter)
         c.mY = m[i].mPortY;
         c.mZ = 0.02f;
         c.mGround = ground;
+        c.mLayer = layer;
         c.mVx = m[i].mSideX * speed - m[i].mAheadX * back;
         c.mVy = m[i].mSideY * speed - m[i].mAheadY * back;
         c.mVz = 0.8f + 0.3f * Hash(0xCA5Eu, k * 4 + 2);
@@ -675,7 +675,7 @@ void DrawLayer(s32 layer)
     const f64 now = PortFrameLoop::WorldSeconds();
     for (s32 i = 0; i < sNumPuffs; i++)
     {
-        if (LayerOf(sPuffs[i].mZ) == layer)
+        if (sPuffs[i].mLayer == layer)
         {
             DrawPuff(sPuffs[i], now);
         }
