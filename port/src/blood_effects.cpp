@@ -749,6 +749,14 @@ void Spatter(const Sprite* pDrop, s32 id, Fix16 slowX, Fix16 slowY)
     {
         return;
     }
+    // A network client's resimulated tick brings it again.
+    for (s32 i = 0; i < kMaxStains; i++)
+    {
+        if (sStains[i].mId == static_cast<u32>(id) && fabsf(sStains[i].mX - x) < 0.05f && fabsf(sStains[i].mY - y) < 0.05f)
+        {
+            return;
+        }
+    }
     Stain& st = sStains[sNextStain];
     sNextStain = (sNextStain + 1) % kMaxStains;
     st.mX = x;
