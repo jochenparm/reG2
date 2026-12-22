@@ -281,11 +281,11 @@ void LayTracks(const Car* pCar, const Sprite* pSprite)
     f32 wx[4], wy[4];
     if (!pT && nearPool)
     {
-        // A free one, or one whose tracks are dry
+        // A free one, or one whose tracks are dry or whose car is gone
         for (s32 k = 0; k < kMaxTyres && !pT; k++)
         {
             const Tyres& t = sTyres[k];
-            if (!t.mpCar || t.mLeft[0] + t.mLeft[1] + t.mLeft[2] + t.mLeft[3] <= 0.0f)
+            if (!t.mpCar || t.mLeft[0] + t.mLeft[1] + t.mLeft[2] + t.mLeft[3] <= 0.0f || now - t.mSeen > 1.0)
             {
                 pT = &sTyres[k];
             }
