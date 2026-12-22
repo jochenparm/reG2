@@ -375,24 +375,26 @@ void Emit(Emitter& e, f64 now, f32 dt)
     {
         e.mPuffs -= share;
         const u32 n = e.mCount++;
-        if (sNumPuffs < kMaxPuffs)
+        if (sNumPuffs == kMaxPuffs)
         {
-            Puff& p = sPuffs[sNumPuffs++];
-            const f32 a = Hash(e.mSeed, n * 8) * 6.2831853f;
-            const f32 r = k.mSpread * sqrtf(Hash(e.mSeed, n * 8 + 1));
-            p.mX = e.mX + cosf(a) * r;
-            p.mY = e.mY + sinf(a) * r - FlameTip(k);
-            p.mZ = e.mZ + k.mHeight * (0.5f + Hash(e.mSeed, n * 8 + 5));
-            p.mBorn = now - e.mPuffs / (rate * gust);
-            p.mLife = k.mLife * (0.6f + 0.8f * Hash(e.mSeed, n * 8 + 2));
-            p.mBig = Hash(e.mSeed, n * 8 + 6) < k.mBig;
-            p.mScale = k.mScale * (p.mBig ? 0.7f + 0.4f * Hash(e.mSeed, n * 8 + 3) : 0.8f + 0.8f * Hash(e.mSeed, n * 8 + 3));
-            p.mAlpha = k.mAlpha * (0.75f + 0.25f * Hash(e.mSeed, n * 8 + 7)) * (burning ? 1.0f : 0.5f + 0.5f * e.mLevel);
-            p.mRise = kRise * (0.6f + 0.8f * Hash(e.mSeed ^ 0x55u, n));
-            p.mGlow = burning ? e.mLevel : 0.0f;
-            p.mLayer = e.mLayer;
-            p.mSeed = e.mSeed ^ n * 0x27D4EB2Du;
+            memmove(&sPuffs[0], &sPuffs[1], (kMaxPuffs - 1) * sizeof(Puff)); // the oldest goes
+            sNumPuffs--;
         }
+        Puff& p = sPuffs[sNumPuffs++];
+        const f32 a = Hash(e.mSeed, n * 8) * 6.2831853f;
+        const f32 r = k.mSpread * sqrtf(Hash(e.mSeed, n * 8 + 1));
+        p.mX = e.mX + cosf(a) * r;
+        p.mY = e.mY + sinf(a) * r - FlameTip(k);
+        p.mZ = e.mZ + k.mHeight * (0.5f + Hash(e.mSeed, n * 8 + 5));
+        p.mBorn = now - e.mPuffs / (rate * gust);
+        p.mLife = k.mLife * (0.6f + 0.8f * Hash(e.mSeed, n * 8 + 2));
+        p.mBig = Hash(e.mSeed, n * 8 + 6) < k.mBig;
+        p.mScale = k.mScale * (p.mBig ? 0.7f + 0.4f * Hash(e.mSeed, n * 8 + 3) : 0.8f + 0.8f * Hash(e.mSeed, n * 8 + 3));
+        p.mAlpha = k.mAlpha * (0.75f + 0.25f * Hash(e.mSeed, n * 8 + 7)) * (burning ? 1.0f : 0.5f + 0.5f * e.mLevel);
+        p.mRise = kRise * (0.6f + 0.8f * Hash(e.mSeed ^ 0x55u, n));
+        p.mGlow = burning ? e.mLevel : 0.0f;
+        p.mLayer = e.mLayer;
+        p.mSeed = e.mSeed ^ n * 0x27D4EB2Du;
     }
     const f32 emberRate = burning ? k.mEmbers * e.mLevel : 0.0f;
     e.mEmbers += emberRate * dt;
@@ -400,23 +402,25 @@ void Emit(Emitter& e, f64 now, f32 dt)
     {
         e.mEmbers -= share;
         const u32 n = e.mCount++;
-        if (sNumEmbers < kMaxEmbers)
+        if (sNumEmbers == kMaxEmbers)
         {
-            Ember& m = sEmbers[sNumEmbers++];
-            const f32 a = Hash(e.mSeed, n * 8 + 5) * 6.2831853f;
-            const f32 r = k.mSpread * 0.7f * sqrtf(Hash(e.mSeed, n * 8 + 6));
-            const f32 speed = 0.4f + 0.6f * Hash(e.mSeed, n * 8 + 7);
-            m.mX = e.mX + cosf(a) * r;
-            m.mY = e.mY + sinf(a) * r;
-            m.mZ = e.mZ + k.mHeight * 0.5f;
-            m.mVx = cosf(a) * speed;
-            m.mVy = sinf(a) * speed;
-            m.mVz = 0.9f + 0.8f * Hash(e.mSeed, n * 8 + 3);
-            m.mBorn = now - e.mEmbers / emberRate;
-            m.mLife = 0.8f + 0.8f * Hash(e.mSeed, n * 8 + 1);
-            m.mLayer = e.mLayer;
-            m.mSeed = e.mSeed ^ n * 0x165667B1u;
+            memmove(&sEmbers[0], &sEmbers[1], (kMaxEmbers - 1) * sizeof(Ember)); // the oldest goes
+            sNumEmbers--;
         }
+        Ember& m = sEmbers[sNumEmbers++];
+        const f32 a = Hash(e.mSeed, n * 8 + 5) * 6.2831853f;
+        const f32 r = k.mSpread * 0.7f * sqrtf(Hash(e.mSeed, n * 8 + 6));
+        const f32 speed = 0.4f + 0.6f * Hash(e.mSeed, n * 8 + 7);
+        m.mX = e.mX + cosf(a) * r;
+        m.mY = e.mY + sinf(a) * r;
+        m.mZ = e.mZ + k.mHeight * 0.5f;
+        m.mVx = cosf(a) * speed;
+        m.mVy = sinf(a) * speed;
+        m.mVz = 0.9f + 0.8f * Hash(e.mSeed, n * 8 + 3);
+        m.mBorn = now - e.mEmbers / emberRate;
+        m.mLife = 0.8f + 0.8f * Hash(e.mSeed, n * 8 + 1);
+        m.mLayer = e.mLayer;
+        m.mSeed = e.mSeed ^ n * 0x165667B1u;
     }
 }
 
