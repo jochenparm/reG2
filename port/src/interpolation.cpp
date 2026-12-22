@@ -346,7 +346,13 @@ void ApplySprite(Sprite& sprite, const Pose& prev, f32 alpha)
     sprite.mZpos.mValue = Lerp(prev.mZ, cur.mZ, alpha);
     sprite.mRotation.rValue = static_cast<s16>(cur.mRot - turn + Lerp(0, turn, alpha));
     sprite.mRotation.Normalize();
+    const char_type layer = sprite.mZCol;
     sprite.InvalidateZColAndBBoxes();
+    // Not under the layer the step gave it, raised to another sprite's (ResolveZOrder: a car's flames on a ramp)
+    if (layer >= 0 && sprite.ComputeZLayer() < layer)
+    {
+        sprite.set_z_col(layer);
+    }
 }
 
 // The caches the draw fills (bounding boxes, z layer) are left as a draw at the real positions leaves them.
