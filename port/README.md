@@ -240,7 +240,8 @@ Saves are kept per city, in `player/`:
   the pause menu offers RETRY JOB or RETRY FRENZY (RESTART while it runs), with the job's name, the
   money then and how long ago. Passing it, a church save or a new game deletes the checkpoint.
 - FRENZY RESPAWN (`port_kf_respawn`): a failed kill frenzy is no longer marked started in the save, and a new skull
-  and its trigger are back at once; standing on the skull starts it again. A vehicle frenzy's old vehicle locks the
+  and its trigger are back as soon as the player is 2 blocks from its spot: under his feet it would start again at
+  once, and its checkpoint take the place of the one to retry. A vehicle frenzy's old vehicle locks the
   player out once he leaves it and despawns as traffic does, and a new one is parked with its trigger the first time no
   car is within 3 blocks of its spot and no player sees it. A passed one stays gone. Off in network games and bonus
   stages.

@@ -69,8 +69,9 @@ const f32 kMinTriggerDistance = 2;
 // FRENZY RESPAWN: a failed frenzy's car, parked again once no car is that close to its spot and the spot is out of view,
 // as creating it moves the cars it overlaps to a road and removes the peds (Sprite::ResolveCollisionWithCarPedOrObject).
 const f32 kClearCarSpot = 3;
-// The START_BASIC_KF of each failed car frenzy waiting for that, by its mBasicKf slot.
-u16 sCarToPark[GTA2_COUNTOF(gScriptManager->mBasicKf)];
+// The START_BASIC_KF of each failed frenzy waiting for that, or for the player to leave its skull's spot, by its mBasicKf
+// slot.
+u16 sToBringBack[GTA2_COUNTOF(gScriptManager->mBasicKf)];
 // Further in a second: a teleport, the spots before it are of no use.
 const f32 kMaxSampleDistance = 20;
 // Cars catch fire from there (Car::AccumulateDamage).
@@ -240,17 +241,38 @@ void Relaunch()
     gScriptManager->SpawnThread(launch.mCmdThis, 0)->launch_mission(&launch, pName->get_name());
 }
 
-void ParkFrenzyCars()
+void BringFrenziesBack()
 {
-    for (u32 i = 0; i < GTA2_COUNTOF(sCarToPark); i++)
+    for (u32 i = 0; i < GTA2_COUNTOF(sToBringBack); i++)
     {
-        if (!sCarToPark[i])
+        if (!sToBringBack[i])
         {
             continue;
         }
         const SCR_START_BASIC_KF_TEMPLATE* pFrenzy =
-            static_cast<const SCR_START_BASIC_KF_TEMPLATE*>(gScriptManager->GetBasePointer(sCarToPark[i]));
+            static_cast<const SCR_START_BASIC_KF_TEMPLATE*>(gScriptManager->GetBasePointer(sToBringBack[i]));
         SCR_POINTER* pIcon = static_cast<SCR_POINTER*>(gScriptManager->GetBasePointer(pFrenzy->mObjname));
+        if (pIcon->mType != SCRCMD_PARKED_CAR_DECSET_3D)
+        {
+            // Not under the player's feet: the frenzy would start at once, and its checkpoint, with the police already
+            // after him, take the place of the one to retry. A new skull as the level's start creates it
+            // (ScriptThread::ExecOpCode).
+            SCR_OBJ_DATA* pSkull = reinterpret_cast<SCR_OBJ_DATA*>(pIcon);
+            PortSaves::Spot here;
+            PortSaves::GetSpot(&here);
+            PortSaves::Spot skull = here;
+            skull.mX = pSkull->mPos.x;
+            skull.mY = pSkull->mPos.y;
+            if (Distance(here, skull) >= kMinTriggerDistance)
+            {
+                ScriptThread thread;
+                thread.SCRCMD_OBJ_DECSET_2D_3D(pSkull, pIcon);
+                thread.EnableThread(pFrenzy->mTriggername);
+                sToBringBack[i] = 0;
+                Log("frenzy back");
+            }
+            continue;
+        }
         const Fix16_Vec& spot = reinterpret_cast<SCR_CAR_DATA_DEC*>(pIcon)->mPos;
         Fix16_Rect view;
         view.ComputeCollisionPrism(spot.x, spot.y, Fix16(2 * kClearCarSpot), spot.z);
@@ -269,7 +291,7 @@ void ParkFrenzyCars()
             ScriptThread thread;
             thread.SCRCMD_PARKED_CAR_DECSET(pIcon);
             thread.EnableThread(pFrenzy->mTriggername);
-            sCarToPark[i] = 0;
+            sToBringBack[i] = 0;
             Log("frenzy car back");
         }
     }
@@ -303,7 +325,7 @@ void Start()
     sNumSamples = 0;
     sRelaunch = PortSaves::LoadedLaunch();
     sSetupIn = kSetupSteps;
-    memset(sCarToPark, 0, sizeof(sCarToPark));
+    memset(sToBringBack, 0, sizeof(sToBringBack));
     PortSaves::RefreshCheckpoint();
     if (gScriptManager && !PortSaves::Replaying() &&
         (!gScriptManager->IsLoadedFromSave() ||
@@ -438,7 +460,7 @@ void AfterStep()
         }
         if (PortSettings::KfRespawn())
         {
-            ParkFrenzyCars();
+            BringFrenziesBack();
         }
     }
     if (sSetupIn > 0 && --sSetupIn == 0 && sRelaunch)
@@ -456,24 +478,18 @@ bool FrenzyFailed(u16 doCmd)
     {
         return false;
     }
-    // A new skull as the level's start creates it (ScriptThread::ExecOpCode). The old car, while it is still the frenzy's,
-    // locks the player out and despawns as traffic does; ParkFrenzyCars parks a new one.
+    // BringFrenziesBack brings a new skull or car. The old car, while it is still the frenzy's, locks the player out and
+    // despawns as traffic does.
     SCR_POINTER* pIcon = static_cast<SCR_POINTER*>(gScriptManager->GetBasePointer(pFrenzy->mObjname));
     for (u32 i = 0; i < GTA2_COUNTOF(gScriptManager->mBasicKf); i++)
     {
         if (gScriptManager->mBasicKf[i] == start)
         {
             gGameSave.mCarAndScriptData.mStartedBasicKfMask &= ~(1 << i);
-            sCarToPark[i] = pIcon->mType == SCRCMD_PARKED_CAR_DECSET_3D ? start : 0;
+            sToBringBack[i] = start;
         }
     }
-    ScriptThread thread;
-    if (pIcon->mType != SCRCMD_PARKED_CAR_DECSET_3D)
-    {
-        thread.SCRCMD_OBJ_DECSET_2D_3D(reinterpret_cast<SCR_OBJ_DATA*>(pIcon), pIcon);
-        thread.EnableThread(pFrenzy->mTriggername);
-    }
-    else
+    if (pIcon->mType == SCRCMD_PARKED_CAR_DECSET_3D)
     {
         // A burnt out car is freed (Car::PoolDeallocate) and its slot may hold another car since.
         Car* pOld = pIcon->mCar;
@@ -485,9 +501,9 @@ bool FrenzyFailed(u16 doCmd)
         {
             pOld->mDoorLock = Car_Door_Lock::lockout_player_5;
         }
+        ScriptThread thread;
         thread.DeallocOrDeleteItem(pFrenzy->mObjname);
     }
-    Log("frenzy back");
     return true;
 }
 
