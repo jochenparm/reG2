@@ -176,7 +176,7 @@ const float kChaseFollowTau = 0.18f;
 // How quickly the camera extras' speed (0 parked .. 1 top) follows the car's velocity.
 const float kChaseSpeedTau = 0.20f;
 const float kMousePitch = 0.0026f;
-// The gamepad's right stick turns the TPP camera: radians per frame at full deflection, and the landing the gamepad
+// The gamepad's right stick turns the TPP camera: radians per 1/60 s at full deflection, and the landing the gamepad
 // needs before a resting stick stops the turn.
 const float kPadYaw = 0.045f;
 const float kPadPitch = 0.030f;
@@ -2700,16 +2700,17 @@ void PollMouse(SDL_Window* pWindow)
         const float my = fabsf(ay) > kPadDead ? ay : 0.0f;
         if (mx != 0.0f || my != 0.0f)
         {
+            const float frames = sWalkDt * 60.0f;
             if (sChasing)
             {
-                sOrbit -= mx * kPadYaw * 1.5f;
+                sOrbit -= mx * kPadYaw * 1.5f * frames;
                 sOrbit = sOrbit > 2.8f ? 2.8f : (sOrbit < -2.8f ? -2.8f : sOrbit);
             }
             else
             {
-                sYaw -= mx * kPadYaw;
+                sYaw -= mx * kPadYaw * frames;
             }
-            sPitch -= my * kPadPitch;
+            sPitch -= my * kPadPitch * frames;
         }
     }
     if (dx == 0.0f && dy == 0.0f)
