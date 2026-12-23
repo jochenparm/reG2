@@ -1272,6 +1272,12 @@ void Ped::PoolDeallocate()
         mpObj2C->RequestRemoval();
     }
     mpObj2C = NULL;
+    // Port: a guard gives his patrol route back; else the 51st guard since the level's start gets none and the game crashes
+    if (mPatrolRoute)
+    {
+        gPatrolRoutePool->mbUsed[mPatrolListIdx] = false;
+        mPatrolRoute = NULL;
+    }
 #endif
     if (mGameObject)
     {
@@ -4808,7 +4814,18 @@ void Ped::SetObjective(s32 objective, s16 objective_timer)
 
             case objectives_enum::patrol_on_foot_42:
             {
+#if defined(GTA2_PORT)
+                // Port: a guard sent on patrol again keeps the route he has, it is emptied below. With no route left
+                // he stands still
+                PatrolRoute* pPatrolRoute = mPatrolRoute ? mPatrolRoute : gPatrolRoutePool->AllocPatrolList(&mPatrolListIdx);
+                if (!pPatrolRoute)
+                {
+                    mObjective = objectives_enum::no_obj_0;
+                    break;
+                }
+#else
                 PatrolRoute* pPatrolRoute = gPatrolRoutePool->AllocPatrolList(&mPatrolListIdx);
+#endif
                 mPatrolRoute = pPatrolRoute;
                 PatrolPoint* pPoint = pPatrolRoute->mPoints;
                 while (pPoint->mX)
@@ -12096,6 +12113,13 @@ void Ped::BecomeDummyOnPlayerDisconnect()
 MATCH_FUNC(0x4702A0)
 void Ped::PushPatrolPoint(s8 x, s8 y, s8 z)
 {
+#if defined(GTA2_PORT)
+    // Port: no route was left for him, see SetObjective
+    if (!mPatrolRoute)
+    {
+        return;
+    }
+#endif
     // Get a free patrol point
     PatrolPoint* pIter = this->mPatrolRoute->mPoints;
     while (pIter->mX)
