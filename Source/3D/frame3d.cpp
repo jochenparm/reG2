@@ -196,6 +196,8 @@ bool sInTank;
 const float kCameraWallRadius = 0.06f;
 const float kCameraVerticalRadius = 0.08f;
 const float kCameraStep = 0.03f;
+// A body that moves further than this between two frames (cells) was put elsewhere: the view starts over (PresentTpp).
+const float kCutDistance = 4.0f;
 // A boom shorter than this would sit inside the character's own back (the face full of his shoulder, which reads as
 // first person). When the level allows no such boom at the player's own pitch, the camera looks for the nearest
 // pitch that does — up over the character when a wall stands behind him, flatter under a ceiling — the way GTA III's
@@ -350,8 +352,8 @@ const float kSwapModelInStart = 0.35f;
 const float kSwapModelInEnd = 0.45f;
 const float kSwapBlurCentre = 0.335f;
 const float kBlurSpan = 0.25f;
-// Set by the V key: the camera takes the player's own facing the moment the view changes, instead of the angle it
-// was left at by an earlier turn of the mouse or by the chase of a car he no longer drives.
+// Set by the V key, the 3D VIEW option and a respawn: the camera takes the player's own facing then, instead of the
+// angle it was left at by an earlier turn of the mouse or by the chase of a car he no longer drives.
 bool sSnapYaw;
 // Last view choice: the menu option, the V key, or REG2_3D_TPP for a scripted run. -1 before the first poll.
 int sView3DOn = -1;
@@ -2393,7 +2395,8 @@ void BuildCamera(const PortPass3D::Vec3& focus, PortPass3D::Camera* pCamera, flo
     const float yawGap = fabsf(YawDelta(sYaw, sViewYaw));
     // Half a turn's gap is a respawn or a script's teleport (snap); a quick mouse flick is not — at 0.6 rad it used to
     // snap too, so a fast turn of the camera jumped instead of swinging.
-    if (!sViewReady || sApiCamera || sTopDownAudit || yawGap > 2.6f)
+    const bool firstView = !sViewReady;
+    if (firstView || sApiCamera || sTopDownAudit || yawGap > 2.6f)
     {
         sViewYaw = sYaw;
         sViewPitch = sPitch;
@@ -2486,11 +2489,9 @@ void BuildCamera(const PortPass3D::Vec3& focus, PortPass3D::Camera* pCamera, flo
     // eased too (fast), and clamped to what is clear plus the eye's own radius, so the boom cannot lag into a wall
     // but a wall or a ceiling arriving does not jerk the view in one frame either.
     static float sDistanceSmooth;
-    static bool sDistanceSmoothReady;
-    if (!sDistanceSmoothReady || fabsf(distance - sDistanceSmooth) > 4.0f)
+    if (firstView || fabsf(distance - sDistanceSmooth) > 4.0f)
     {
         sDistanceSmooth = distance;
-        sDistanceSmoothReady = true;
     }
     else
     {
@@ -2523,11 +2524,9 @@ void BuildCamera(const PortPass3D::Vec3& focus, PortPass3D::Camera* pCamera, flo
     // drop the picture by a step. The terrain lift goes on top un-eased, so the eye cannot lag under the ground the
     // boom was just cleared against.
     static float sEyeZSmooth;
-    static bool sEyeZReady;
-    if (!sEyeZReady || fabsf(baseEyeZ - sEyeZSmooth) > 2.5f)
+    if (firstView || fabsf(baseEyeZ - sEyeZSmooth) > 2.5f)
     {
         sEyeZSmooth = baseEyeZ;
-        sEyeZReady = true;
     }
     else
     {
@@ -5089,6 +5088,8 @@ void SetView3D(bool on)
         // that was interrupted) would otherwise hold the 3D camera in the top-down pose and the dissolve on sprites.
         sSwoop = on ? 1.0f : 0.0f;
         sSwoopDir = 0;
+        sSnapYaw = on;
+        sViewReady = false;
     }
     sView3DOn = on ? 1 : 0;
     sTppOn = on;
@@ -8747,6 +8748,16 @@ void PresentTpp()
         sYaw = pYaw ? static_cast<float>(atof(pYaw)) : ToF(pSprite->mRotation.rValue) * kAng16ToRadians;
 
     }
+    // A respawn, a teleport or a script's warp is a cut: the view starts over, as after V.
+    static float sBodyX = NAN, sBodyY = NAN;
+    const float bodyX = ToF(pSprite->mXy.x), bodyY = ToF(pSprite->mXy.y);
+    if (fabsf(bodyX - sBodyX) > kCutDistance || fabsf(bodyY - sBodyY) > kCutDistance)
+    {
+        sSnapYaw = true;
+        sViewReady = false;
+    }
+    sBodyX = bodyX;
+    sBodyY = bodyY;
     // REG2_3D_API: a script's own yaw, pitch and distance, over the mouse and over the environment. Applied here,
     // after both, so the frame the script asked for is the frame it gets.
     if (sApiCamera)
@@ -9039,7 +9050,8 @@ void PresentTpp()
     if (sSnapYaw)
     {
         sSnapYaw = false;
-        sYaw = ToF(pSprite->mRotation.rValue) * kAng16ToRadians;
+        // The body's own angle: its sprite only turns the step after a teleport has moved it.
+        sYaw = ToF(pPed->GetRotation().rValue) * kAng16ToRadians;
         sOrbit = 0.0f;
         LogLine("[render3d] view: camera yaw %.3f, the player's own facing\n", sYaw);
     }
