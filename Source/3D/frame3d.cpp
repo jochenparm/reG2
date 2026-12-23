@@ -9025,7 +9025,11 @@ void PresentTpp()
     // Over the roof of a truck or a bus, whose back would hide the road, and over the tank's turret.
     const int vehicle = pPed->get_car() ? PortModels3D::FindCar(pPed->get_car()->mCarInfoIdx) : -1;
     const float overRoof = vehicle >= 0 ? ModelTopHeight(vehicle, 1.0f, 0.0f) + 0.08f - kFocusHeight : 0.0f;
-    sFocusLift = sInTank ? kTankFocusLift : fmaxf(overRoof, 0.0f);
+    // Not through the deck of a low bridge.
+    const gmp_block_info* pBlock = BlockOrNull(static_cast<int>(floorf(focus.mX)), static_cast<int>(floorf(focus.mY)),
+                                               static_cast<int>(floorf(focus.mZ)));
+    const bool deck = IsSolidBlock(pBlock) && !IS_GRADIENT_SLOPE(pBlock->mSlopeType);
+    sFocusLift = deck ? 0.0f : sInTank ? kTankFocusLift : fmaxf(overRoof, 0.0f);
     focus.mZ += sFocusLift;
     // REG2_3D_CAMAT=x,y,z: the camera looks at a cell instead of the player, so a cell the telemetry named (a wall
     // with no geometry, a model) can be looked at without walking there.
