@@ -440,6 +440,18 @@ static float LampGroundZ(float x, float y)
     return gMap_0x370->FindGroundZForCoord(Fix16(x), Fix16(y)).ToFloat();
 }
 
+// The height of the body the camera follows. The lowest ground is at 1, but the game puts a drowned player and a sunk
+// car to 0 until he is back (Char, Car::DestroyWhileSinking): the view then stays where they went down.
+float FollowedZ(const Sprite* p)
+{
+    static float sLast;
+    if (p->mZpos >= Fix16(1))
+    {
+        sLast = SpriteZ(p);
+    }
+    return sLast;
+}
+
 // The map's trees: the bake replaced the foliage blocks (canopy lids and sloped crown walls) with these positions,
 // so each one stands on the ground as a tree model instead of a picture. Static, so it carries only a turn and a
 // scale; the draw culls it by its own bounds and the shadow passes let it cast a shadow like every other model.
@@ -9021,7 +9033,7 @@ void PresentTpp()
         (void)sWasTurning;
         sFrame++;
     }
-    PortPass3D::Vec3 focus = {ToF(pSprite->mXy.x), ToF(pSprite->mXy.y), SpriteZ(pSprite) + kFocusHeight};
+    PortPass3D::Vec3 focus = {ToF(pSprite->mXy.x), ToF(pSprite->mXy.y), FollowedZ(pSprite) + kFocusHeight};
     // Over the roof of a truck or a bus, whose back would hide the road, and over the tank's turret.
     const int vehicle = pPed->get_car() ? PortModels3D::FindCar(pPed->get_car()->mCarInfoIdx) : -1;
     const float overRoof = vehicle >= 0 ? ModelTopHeight(vehicle, 1.0f, 0.0f) + 0.08f - kFocusHeight : 0.0f;
@@ -10266,7 +10278,7 @@ void TopDownLighting()
         return;
     }
     const GLFuncs& gl = PortPass3D::Funcs();
-    const PortPass3D::Vec3 focus = {ToF(pSprite->mXy.x), ToF(pSprite->mXy.y), SpriteZ(pSprite) + kFocusHeight};
+    const PortPass3D::Vec3 focus = {ToF(pSprite->mXy.x), ToF(pSprite->mXy.y), FollowedZ(pSprite) + kFocusHeight};
     // Turn 295: the eye the tile shader turns a face's normal towards is the game's own top-down camera — straight
     // above the screen's centre, mCurPos.mZ + 8 above the ground (CurrentTopDownPose). It used to be the shared
     // core's uEye, a fake camera 14 cells south and up, which turned every wall within 14 cells of the character to
