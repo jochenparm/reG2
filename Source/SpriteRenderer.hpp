@@ -23,7 +23,13 @@ class SpriteTreeStack
   public:
     enum
     {
+#if defined(GTA2_PORT)
+        // Port: a node for every sprite there is (SpritePool). A busy crossing in the wide view has more than the
+        // original's 1000 in one frame, and AddSprite writes to the NULL that Alloc returns then.
+        k_max_nodes = 5031
+#else
         k_max_nodes = 1000
+#endif
     };
 
     SpriteTreeStack() // inlined 4C4BD0
@@ -62,7 +68,9 @@ class SpriteTreeStack
     SpriteTreeNode* mStack[k_max_nodes]; // 0x0
     SpriteTreeNode** mpTop; // 0xFA0
 };
+#if !defined(GTA2_PORT) // Port: bigger, see k_max_nodes
 GTA2_ASSERT_SIZEOF_ALWAYS(SpriteTreeStack, 0xFA4);
+#endif
 
 // Fixed pool of tree nodes, reset every frame
 class SpriteTreeNodePool
@@ -95,7 +103,9 @@ class SpriteTreeNodePool
     SpriteTreeNode mEntries[SpriteTreeStack::k_max_nodes]; // 0x0
     u32 mNextFreeIdx; // 0x2EE0
 };
+#if !defined(GTA2_PORT) // Port: bigger, see k_max_nodes
 GTA2_ASSERT_SIZEOF_ALWAYS(SpriteTreeNodePool, 0x2EE4);
+#endif
 
 // One draw layer: a binary tree of the sprites added this frame
 class SpriteTree
