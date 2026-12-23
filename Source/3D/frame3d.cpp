@@ -9022,7 +9022,10 @@ void PresentTpp()
         sFrame++;
     }
     PortPass3D::Vec3 focus = {ToF(pSprite->mXy.x), ToF(pSprite->mXy.y), SpriteZ(pSprite) + kFocusHeight};
-    sFocusLift = sInTank ? kTankFocusLift : 0.0f;
+    // Over the roof of a truck or a bus, whose back would hide the road, and over the tank's turret.
+    const int vehicle = pPed->get_car() ? PortModels3D::FindCar(pPed->get_car()->mCarInfoIdx) : -1;
+    const float overRoof = vehicle >= 0 ? ModelTopHeight(vehicle, 1.0f, 0.0f) + 0.08f - kFocusHeight : 0.0f;
+    sFocusLift = sInTank ? kTankFocusLift : fmaxf(overRoof, 0.0f);
     focus.mZ += sFocusLift;
     // REG2_3D_CAMAT=x,y,z: the camera looks at a cell instead of the player, so a cell the telemetry named (a wall
     // with no geometry, a model) can be looked at without walking there.
