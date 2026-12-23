@@ -928,6 +928,14 @@ s32 Frontend::Run()
             mLastInputTime = Time;
         }
 
+#if defined(GTA2_PORT)
+        // Port: the loop waits while the window is minimised. Without this the menu would then run an update for every
+        // 33 ms it was away, without drawing, before it goes on
+        if (static_cast<s32>(Time - static_cast<u32>(mNextFrameTime)) > 1000)
+        {
+            mNextFrameTime = Time;
+        }
+#endif
         if (Time >= static_cast<u32>(mNextFrameTime) || (mUpdatesSinceRender == 3))
         {
             Update();
